@@ -1,0 +1,25 @@
+set lazy
+set default-list
+set ignore-comments
+
+client := "@client --platform web --no-default-features --features web"
+server := "@server --platform server --no-default-features --features server"
+
+# Check formatting.
+fmt:
+    cargo fmt --all --check
+
+# Run clippy on the web client and native server.
+clippy:
+    cargo clippy --no-default-features --features web --target wasm32-unknown-unknown --locked -- --deny warnings
+    cargo clippy --no-default-features --features server --locked -- --deny warnings
+
+# Build the fullstack demo.
+[positional-arguments]
+build *args:
+    dx build --fullstack --locked "$@" {{ client }} {{ server }}
+
+# Serve the fullstack demo with hot reloading.
+[positional-arguments]
+serve *args:
+    dx serve --fullstack --interactive false --open false "$@" {{ client }} {{ server }}

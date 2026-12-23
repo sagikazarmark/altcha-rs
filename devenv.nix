@@ -1,6 +1,10 @@
 { pkgs, lib, ... }:
 
 {
+  imports = [ ./demo/_devenv.nix ];
+
+  dotenv.enable = true;
+
   packages = with pkgs; [
     just
 
@@ -9,55 +13,17 @@
     cargo-hack
     cargo-release
     cargo-watch
-
-    # lld, in place of `languages.rust.lld.enable`: see `env` below.
-    lld
   ];
 
-  # dx for the demo, and wasm-bindgen-test-runner for the browser tests.
-  # The demo and the workspace lock the same wasm-bindgen version.
-  dioxus = {
+  languages.rust = {
     enable = true;
-    cargoLock = ./demo/Cargo.lock;
-
-    # `devenv up` serves the demo.
-    serve = {
-      enable = true;
-      directory = "demo";
-      extraArgs = [
-        "--fullstack"
-        "@client"
-        "--platform"
-        "web"
-        "--no-default-features"
-        "--features"
-        "web"
-        "@server"
-        "--platform"
-        "server"
-        "--no-default-features"
-        "--features"
-        "server"
-      ];
-    };
+    channel = "stable";
+    targets = [ "wasm32-unknown-unknown" ];
+    lld.enable = true;
   };
 
-  languages = {
-    rust = {
-      enable = true;
-      channel = "stable";
-      targets = [ "wasm32-unknown-unknown" ];
-
-      # Doesn't work with wasm
-      # lld.enable = true;
-    };
-
-    javascript = {
-      enable = true;
-
-      npm.enable = true;
-    };
-  };
+  # Node runs the worker drift test.
+  languages.javascript.enable = true;
 
   profiles = {
     # The minimum supported Rust version, in place of the latest stable.

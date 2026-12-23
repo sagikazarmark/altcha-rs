@@ -1,24 +1,26 @@
-# List the recipes.
-[private]
-default:
-    @just --list --unsorted
+set lazy
+set default-list
+set ignore-comments
 
-# Run all CI jobs, except msrv and test-browser, which need another toolchain or a browser.
-ci: fmt check clippy test doc build deny demo
+# The demo app: `just demo <recipe>`, or `just <recipe>` in demo/.
+mod demo
+
+# Run the CI jobs that don't need another toolchain or a browser.
+ci: fmt check clippy test doc build audit deny demo::clippy demo::build
 
 # Build the workspace.
 build:
     cargo build --workspace --all-features --locked
 
 # Check formatting.
-fmt:
+fmt: demo::fmt
     cargo fmt --all --check
-    cargo fmt --all --check --manifest-path demo/Cargo.toml
 
-# Check the workspace, natively and in the browser.
+# Check every library feature combination on native and wasm.
 check:
-    cargo hack check --workspace --feature-powerset --all-targets --locked
-    cargo hack check --workspace --feature-powerset --all-targets --target wasm32-unknown-unknown --locked
+    # --all-targets would pull in self dev-dependencies that enable every feature.
+    cargo hack check --workspace --feature-powerset --lib --locked
+    cargo hack check --workspace --feature-powerset --lib --target wasm32-unknown-unknown --locked
 
 # Check with the minimum supported Rust version: `devenv --profile msrv shell -- just msrv`.
 msrv:
@@ -27,12 +29,12 @@ msrv:
 
 # Run clippy, natively and in the browser.
 clippy:
-    cargo hack clippy --workspace --each-feature --all-targets --locked -- --deny warnings
-    cargo hack clippy --workspace --each-feature --all-targets --target wasm32-unknown-unknown --locked -- --deny warnings
+    cargo clippy --workspace --all-targets --all-features --locked -- --deny warnings
+    cargo clippy --workspace --all-targets --all-features --target wasm32-unknown-unknown --locked -- --deny warnings
 
-# Run tests.
+# Run the native test suite.
 test:
-    cargo hack test --workspace --each-feature --locked
+    cargo test --workspace --all-features --locked
 
 # Run the solver's tests in a browser: set CHROMEDRIVER, GECKODRIVER or SAFARIDRIVER.
 [env("CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER", "wasm-bindgen-test-runner")]
@@ -44,18 +46,11 @@ test-browser:
 doc:
     cargo hack doc --workspace --each-feature --no-deps --locked
 
-# Check dependencies for advisories, licenses and sources.
+# Audit both lockfiles for vulnerable crates.
+audit:
+    cargo audit
+    cargo audit --file demo/Cargo.lock --no-fetch
+
+# Check dependency advisories, bans, licenses and sources.
 deny:
-    cargo deny check
-
-# Run clippy on the demo's client and server.
-demo:
-    cargo clippy --manifest-path demo/Cargo.toml --features web --target wasm32-unknown-unknown --locked -- --deny warnings
-    cargo clippy --manifest-path demo/Cargo.toml --features server --locked -- --deny warnings
-
-# Serve the demo with hot reloading; `devenv up` runs the same in the background.
-[working-directory("demo")]
-serve:
-    dx serve --fullstack \
-        @client --platform web --no-default-features --features web \
-        @server --platform server --no-default-features --features server
+    cargo deny --workspace --all-features --locked check

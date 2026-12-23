@@ -48,9 +48,12 @@ cargo install dioxus-cli --version 0.7.10 --locked
 With devenv, from the repository root:
 
 ```sh
-devenv up                    # a devenv process serving the demo, by default at http://127.0.0.1:8080
-devenv shell -- just serve   # or dx in the foreground, with its interactive output
+devenv up demo:serve                        # defaults to http://127.0.0.1:8080
+devenv shell -- just demo serve --port 8081 # or choose a port and run dx directly
 ```
+
+In the devenv shell, use `just demo <recipe>` from the root or `just <recipe>` from `demo/`.
+For example, `just demo serve --release` runs the benchmark with optimizations.
 
 Or with `dx` directly:
 
@@ -64,18 +67,17 @@ dx serve --fullstack \
 `dx serve` prints the URL once it's up; add `--release` for the bench's numbers.
 
 - **The server's HMAC key** is random per start, so a restart invalidates the challenges already issued. To keep
-  them, export `ALTCHA_DEMO_KEY` before starting (`dx` doesn't read `.env` files).
+  them, set `ALTCHA_DEMO_KEY` in the repository root's `.env` (see [`.env.dist`](../.env.dist)) before starting
+  devenv. With `dx` alone, export the variable in your shell.
 - **The replay set** is in memory: a real app keeps redeemed nonces in its database until they expire.
 - **Phones:** WebCrypto needs HTTPS or localhost, so put a tunnel in front (e.g.
   `cloudflared tunnel --url http://localhost:8080`).
 
-## Build-only checks
+## Build and check
+
+CI runs these recipes from the repository root in the devenv shell:
 
 ```sh
-cd demo
-cargo clippy --no-default-features --features web --target wasm32-unknown-unknown
-cargo clippy --no-default-features --features server
+just demo clippy  # lint the wasm client and native server separately
+just demo build   # build both with dx
 ```
-
-`just demo` in the repository root runs the same checks, as CI does.
-
