@@ -7,7 +7,8 @@ use dioxus_altcha::{
     decode_payload, use_altcha_with_options,
 };
 
-use crate::server::{MAX_COST, Outcome, get_challenge, join};
+use crate::api::{MAX_COST, Outcome};
+use crate::server::{get_challenge, join};
 
 /// When the form solves.
 #[derive(Debug, Clone, Copy, PartialEq)]

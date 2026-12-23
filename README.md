@@ -58,26 +58,31 @@ fn Join() -> Element {
 
 ## Demo
 
-[`demo`](demo) is a Dioxus fullstack app with both sides: server functions issue and redeem, and the pages show
+The [demo](https://altcha-rs-demo.mark-sagikazar.workers.dev) runs on Cloudflare Workers.
+Its [Dioxus app](demo) shows both sides: the server issues and redeems challenges, and the pages show
 solving on load or on submit, the attacks the server refuses, a strict-CSP page and a benchmark.
 
 Run it from the repository root with [devenv](https://devenv.sh), which has `dx` at the demo's Dioxus version:
 
 ```sh
-devenv up                    # a devenv process serving the demo, by default at http://127.0.0.1:8080
-devenv shell -- just serve   # or dx in the foreground, with its interactive output
+devenv up demo:serve             # defaults to http://127.0.0.1:8080
+devenv shell -- just demo serve  # or run dx directly
 ```
 
-See the [demo's README](demo/README.md) for running it without devenv, and for its pages.
+See the [demo's README](demo/README.md) for its pages, local setup and Cloudflare deployments.
 
 ## Development
 
-The devenv shell has the toolchain, including `dx` and `wasm-bindgen-test-runner` at the locked versions.
-CI runs the [just](https://just.systems) recipes:
+Run `devenv shell` for the toolchain, including `dx` and `wasm-bindgen-test-runner` at the locked versions.
+CI uses the same [just](https://just.systems) recipes:
 
 ```sh
-just ci                                         # fmt, check, clippy, test, doc, build, package, deny and demo
-just test                                       # every feature; the drift test needs node 18+
+just                                           # list workspace recipes
+just demo                                      # list demo recipes
+just ci                                        # all CI jobs except browser and MSRV
+just check                                     # feature combinations on native and wasm
+just test                                      # all features enabled; the drift test needs Node 18+
+just audit                                     # check both Cargo.lock files for vulnerabilities
 CHROMEDRIVER=chromedriver just test-browser     # the solver in a browser (or GECKODRIVER, SAFARIDRIVER)
 devenv --profile msrv shell -- just msrv        # the minimum supported Rust version
 ```

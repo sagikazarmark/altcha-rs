@@ -9,13 +9,16 @@ publish = false
 
 [features]
 default = []
-server = ["dep:altcha-server", "dep:getrandom", "dioxus/server"]
+server = ["dep:altcha-server", "dep:getrandom", "dioxus/fullstack", "dioxus/server"]
+# Hydrate server-rendered HTML locally. Cloudflare serves a standalone SPA.
+fullstack-web = ["web", "dioxus/fullstack"]
 web = [
     "dep:js-sys",
     "dep:wasm-bindgen-futures",
     "dep:web-sys",
     "dioxus/launch",
     "dioxus/web",
+    "dioxus-fullstack/web",
 ]
 
 [dependencies]
@@ -25,13 +28,14 @@ dioxus-altcha = { path = "../crates/dioxus-altcha" }
 dioxus = { version = "0.7.10", default-features = false, features = [
     "asset",
     "document",
-    "fullstack",
     "hooks",
     "html",
     "macro",
     "router",
     "signals",
 ] }
+# Use the same typed API client without enabling SSR hydration in the SPA.
+dioxus-fullstack = { version = "0.7.10", default-features = false }
 # The server's HMAC key when ALTCHA_DEMO_KEY is unset.
 getrandom = { version = "0.4.3", optional = true }
 js-sys = { version = "0.3.106", optional = true }
@@ -45,7 +49,9 @@ debug = false
 lto = true
 codegen-units = 1
 panic = "abort"
-strip = true
+# wasm-bindgen needs target_features for the Worker's catch wrappers.
+strip = false
 incremental = false
 
 [workspace]
+members = ["worker"]
