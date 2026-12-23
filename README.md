@@ -87,6 +87,15 @@ CHROMEDRIVER=chromedriver just test-browser     # the solver in a browser (or GE
 devenv --profile msrv shell -- just msrv        # the minimum supported Rust version
 ```
 
+## Releases
+
+Run [Release](https://github.com/sagikazarmark/altcha-rs/actions/workflows/release.yaml) on `main`.
+Choose `patch`, `minor` or `major`, or select `version` and enter an exact version (including prereleases).
+The workflow checks both packages, commits the version and lockfiles, publishes to crates.io and creates a GitHub Release.
+
+Both `altcha-server` and `dioxus-altcha` need a crates.io trusted publisher for
+`sagikazarmark/altcha-rs`, workflow `release.yaml`, environment `crates`.
+
 ## License
 
 Licensed under either of
