@@ -2,24 +2,44 @@ set lazy
 set default-list
 set ignore-comments
 
-client := "@client --platform web --no-default-features --features web"
+client := "@client --platform web --no-default-features --features fullstack-web"
 server := "@server --platform server --no-default-features --features server"
 
 # Check formatting.
 fmt:
     cargo fmt --all --check
 
-# Run clippy on the web client and native server.
+# Lint both clients and backends.
 clippy:
     cargo clippy --no-default-features --features web --target wasm32-unknown-unknown --locked -- --deny warnings
+    cargo clippy --no-default-features --features fullstack-web --target wasm32-unknown-unknown --locked -- --deny warnings
     cargo clippy --no-default-features --features server --locked -- --deny warnings
+    cargo clippy -p demo-worker --target wasm32-unknown-unknown --locked -- --deny warnings
 
 # Build the fullstack demo.
 [positional-arguments]
-build *args:
+build-fullstack *args:
     dx build --fullstack --locked "$@" {{ client }} {{ server }}
 
 # Serve the fullstack demo with hot reloading.
 [positional-arguments]
 serve *args:
     dx serve --fullstack --interactive false --open false "$@" {{ client }} {{ server }}
+
+# Install the Cloudflare CLI and prepare for its custom build.
+prepare-cloudflare:
+    npm ci --ignore-scripts
+    # Wrangler checks the assets directory before invoking its custom build.
+    mkdir -p dist/public
+
+# Package the Worker and SPA in .cloudflare/output/v1.
+build: prepare-cloudflare
+    npm exec -- cf build
+
+# Called by cf build, cf deploy and cf previews deploy.
+bundle:
+    rm -rf dist
+    dx bundle --release --locked --platform web --fullstack false --debug-symbols false --out-dir dist
+    cp ../crates/dioxus-altcha/src/worker.js dist/public/altcha-worker.js
+    cp _headers dist/public/
+    worker-build --release --out-dir ../dist/worker worker

@@ -1,0 +1,9 @@
+{
+  "name": "altcha-demo",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "cf": "^1.3.0",
+    "wrangler": "^4.176.2"
+  }
+}

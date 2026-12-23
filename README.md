@@ -58,7 +58,8 @@ fn Join() -> Element {
 
 ## Demo
 
-[`demo`](demo) is a Dioxus fullstack app with both sides: server functions issue and redeem, and the pages show
+The [demo](https://altcha-rs-demo.mark-sagikazar.workers.dev) runs on Cloudflare Workers.
+Its [Dioxus app](demo) shows both sides: the server issues and redeems challenges, and the pages show
 solving on load or on submit, the attacks the server refuses, a strict-CSP page and a benchmark.
 
 Run it from the repository root with [devenv](https://devenv.sh), which has `dx` at the demo's Dioxus version:
@@ -68,7 +69,7 @@ devenv up demo:serve             # defaults to http://127.0.0.1:8080
 devenv shell -- just demo serve  # or run dx directly
 ```
 
-See the [demo's README](demo/README.md) for running it without devenv, and for its pages.
+See the [demo's README](demo/README.md) for its pages, local setup and Cloudflare deployments.
 
 ## Development
 

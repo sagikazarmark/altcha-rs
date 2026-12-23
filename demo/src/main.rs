@@ -6,6 +6,9 @@
 //!   which blocks `blob:` workers; the workers load from `/altcha-worker.js`.
 //! - `/bench`: measurements on whatever device opens it (src/bench.rs).
 
+mod api;
+#[cfg(feature = "server")]
+mod backend;
 mod bench;
 mod demo;
 mod server;

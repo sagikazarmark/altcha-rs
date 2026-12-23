@@ -184,4 +184,7 @@ jobs:
         run: just demo clippy
 
       - name: Build fullstack demo
+        run: just demo build-fullstack
+
+      - name: Build Cloudflare Worker and SPA
         run: just demo build

@@ -6,7 +6,7 @@ set ignore-comments
 mod demo
 
 # Run the CI jobs that don't need another toolchain or a browser.
-ci: fmt check clippy test doc build audit deny demo::clippy demo::build
+ci: fmt check clippy test doc build audit deny demo::clippy demo::build-fullstack demo::build
 
 # Build the workspace.
 build:

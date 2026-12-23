@@ -1,8 +1,20 @@
 { config, ... }:
 
 {
+  env = {
+    CF_SEND_TELEMETRY = "false";
+    WRANGLER_SEND_METRICS = "false";
+  };
+
+  languages.javascript.npm.enable = true;
+
   # Also supplies wasm-bindgen-test-runner for the workspace's browser tests.
   dioxus = {
+    enable = true;
+    cargoLock = ./Cargo.lock;
+  };
+
+  worker-build = {
     enable = true;
     cargoLock = ./Cargo.lock;
   };
