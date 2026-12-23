@@ -45,6 +45,7 @@ test-browser:
 [env("RUSTDOCFLAGS", "--deny warnings")]
 doc:
     cargo hack doc --workspace --each-feature --no-deps --locked
+    cargo doc --package dioxus-altcha --all-features --target wasm32-unknown-unknown --no-deps --locked
 
 # Audit both lockfiles for vulnerable crates.
 audit:
