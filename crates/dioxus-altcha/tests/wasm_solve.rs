@@ -128,11 +128,14 @@ async fn falls_back_to_the_main_thread() {
 
 #[wasm_bindgen_test]
 async fn a_missing_worker_script_fails() {
-    // Workers report `error`, the fallback can't load the script either.
-    // (An earlier test may have loaded the solver into the page.)
+    // A revoked URL is missing for both workers and the fallback, without
+    // waiting for Firefox to fetch a nonexistent file from the test server.
+    let url = web_sys::Url::create_object_url_with_blob(&web_sys::Blob::new().unwrap()).unwrap();
+    web_sys::Url::revoke_object_url(&url).unwrap();
+    // An earlier test may have loaded the solver into the page.
     js_sys::eval("globalThis.altchaSolve = undefined;").unwrap();
     let raw = RawChallenge::from_challenge(&issue(1, "0"));
-    let opts = SolveOptions::new().worker_url("/no-such-altcha-worker.js");
+    let opts = SolveOptions::new().worker_url(url);
     let result = solve(&raw, &opts).await;
     assert!(matches!(result, Err(SolveError::Worker(_))), "{result:?}");
 }
