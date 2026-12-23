@@ -2,55 +2,106 @@
 
 [![crates.io](https://img.shields.io/crates/v/altcha-server?style=flat-square)](https://crates.io/crates/altcha-server)
 [![docs.rs](https://img.shields.io/docsrs/altcha-server?style=flat-square)](https://docs.rs/altcha-server)
+[![Rust version](https://img.shields.io/crates/msrv/altcha-server?style=flat-square)](https://crates.io/crates/altcha-server)
 
-**The server side of [ALTCHA](https://altcha.org) v2 proof-of-work: issuing signed challenges and redeeming each solution once**
+**Issue signed [ALTCHA](https://altcha.org) v2 challenges and accept each challenge only once.**
 
-Built on the official [`altcha`](https://crates.io/crates/altcha) crate (re-exported). The browser side is
-[`dioxus-altcha`](https://crates.io/crates/dioxus-altcha), or the official widget: the form value is the same.
+Part of [altcha-rs](https://github.com/sagikazarmark/altcha-rs). Use the official
+widget or [`dioxus-altcha`](https://crates.io/crates/dioxus-altcha) in the browser.
+Both post the same `altcha` form field.
 
-## Quick Start
+## Quick start
 
-```rust,ignore
-use altcha_server::{MemoryStore, Verifier};
+Try a complete round trip in a Rust binary. This example uses the re-exported
+[`altcha`](https://crates.io/crates/altcha) crate to play the browser's part and
+Tokio to run the async store calls.
 
-let verifier = Verifier::new(key, 5_000)?; // PBKDF2 iterations per attempt, about 256 attempts per solve
-let store = MemoryStore::default();        // one process; implement `ReplayStore` over a table for more
-
-// GET /api/altcha: send it as JSON (or route `altcha_server::axum::challenge`, with the `axum` feature).
-let challenge = verifier.challenge()?;
-
-// The posted `altcha` field: decoded, the signature, expiry and solution checked, then its nonce recorded.
-let payload = verifier.redeem(&store, &form.altcha).await?;
-
-// Now and then, housekeeping:
-verifier.forget_expired(&store).await?;
+```bash
+cargo add altcha-server tokio --features tokio/macros,tokio/rt
 ```
 
-## Feature Flags
+In `src/main.rs`, issue a low-cost challenge for the local test and try to
+redeem the solution twice:
 
-- `axum`: a `GET` challenge handler for axum (`altcha_server::axum::challenge`).
+```rust
+use altcha_server::{MemoryStore, RedeemError, Refusal, Verifier, altcha, encode};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let verifier = Verifier::new(std::env::var("ALTCHA_KEY")?, 1)?;
+    let store = MemoryStore::default();
+    let challenge = verifier.challenge()?;
+
+    // In a web app, send the challenge as JSON and let the browser do this work.
+    let solution = altcha::solve_challenge(altcha::SolveChallengeOptions::new(&challenge))?
+        .ok_or("no solution found")?;
+    let posted = encode(&altcha::Payload { challenge, solution });
+
+    verifier.redeem(&store, &posted).await?;
+    assert!(matches!(
+        verifier.redeem(&store, &posted).await,
+        Err(RedeemError::Refused(Refusal::Replayed))
+    ));
+    println!("Accepted once, replay refused");
+    Ok(())
+}
+```
+
+Generate a temporary signing key with OpenSSL and run the example:
+
+```bash
+ALTCHA_KEY="$(openssl rand -hex 32)" cargo run
+```
+
+You should see `Accepted once, replay refused`. In your server, keep the key
+secret and reuse the store across requests. Run `verifier.forget_expired(&store).await?`
+periodically to reclaim space.
+
+## Examples
+
+- [Mount a challenge endpoint and handle form submissions with `axum`](https://github.com/sagikazarmark/altcha-rs#quick-start)
+- [Store nonces in SQLite on Cloudflare Workers](https://github.com/sagikazarmark/altcha-rs/blob/main/demo/worker/src/lib.rs)
+
+## Feature flags
+
+| Feature | Default | Description |
+|---|:---:|---|
+| `axum` | | Add `altcha_server::axum::challenge`, a `GET` handler that returns fresh JSON with `Cache-Control: no-store`. |
+
+## Platform support
+
+Use the same `Verifier` on native servers and Cloudflare Workers. On
+`wasm32-unknown-unknown`, the crate reads `Date.now()` and enables `altcha`'s
+`js` feature for JavaScript clocks and `crypto.getRandomValues()`.
+
+## Challenge settings
+
+`Verifier::new(key, cost)` uses `PBKDF2/SHA-256`, a `00` key prefix and a
+20-minute lifetime. Adjust these with `algorithm`, `key_prefix` and `ttl_secs`.
+The default prefix takes about 256 attempts on average. `cost` sets the iterations
+per attempt when issuing a challenge. Redemption uses the cost signed into it.
 
 ## Redeeming
 
-- **Each challenge once.** `redeem` records the challenge's signed nonce in your `ReplayStore` until it expires, and
-  refuses it the second time. Every variant of one solved challenge (another counter, extra fields) keeps that nonce.
-  A challenge without an expiry is refused: it would be replayable once the store forgets it.
-- **`ReplayStore`** is two methods: `redeem(nonce, expires_at) -> bool` (atomic: an insert that fails on a duplicate
-  key) and `forget_expired(now)`. Its futures carry no `Send` bound; with a store whose futures are `Send`, so is
-  `redeem`'s.
-- **Why refused:** `RedeemError::Refused(Refusal)` says which check failed (malformed, no expiry, expired, signature,
-  wrong, replayed); `RedeemError::Store` is the store's error. Tell users no more than "try again".
-- **Not a middleware.** Verifying costs a key derivation (`cost` iterations), and a redeemed solution is spent: redeem
-  in your handler, after rate limits and other cheap checks.
-- **Defaults:** `PBKDF2/SHA-256` (native WebCrypto in browsers), key prefix `00`, challenges valid 20 minutes. Change
-  them with `algorithm`, `key_prefix` and `ttl_secs`. `cost` only matters when issuing: a verifier redeems its key's
-  challenges whatever they asked.
+`Verifier::redeem` decodes the form field, checks the signature, expiry and
+solution, then records the challenge's signed nonce in your `ReplayStore`.
+Different solutions to the same challenge share that nonce. A challenge without
+an expiry is refused because the store could never safely forget it.
 
-## Cloudflare Workers
+`RedeemError::Refused` identifies a failed check, while `RedeemError::Store`
+reports a storage failure. Keep the details in server logs and ask the visitor
+to try again with a fresh challenge.
 
-On `wasm32-unknown-unknown`, where std clocks panic, this crate reads the clock from `Date.now()` and turns on
-`altcha`'s `js` feature (`Date.now()` for clocks, `crypto.getRandomValues()` for randomness), so it runs on Workers as
-is.
+## Security considerations
+
+- Apply rate limits and cheap validation first. Verification costs a key derivation,
+  and success spends the challenge even if your handler later rejects the request.
+- Use `MemoryStore` only within one process. It forgets all redemptions on restart.
+  For multiple servers or persistent keys, share a durable store.
+- Implement [`ReplayStore`](https://docs.rs/altcha-server/latest/altcha_server/trait.ReplayStore.html)
+  with an atomic insert, such as a unique database key on the nonce. Return
+  `Ok(false)` for duplicates and delete only expired entries in `forget_expired`.
+  The trait permits non-`Send` futures; `Verifier::redeem` can be `Send` when the store supports it.
 
 ## License
 

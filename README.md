@@ -1,44 +1,102 @@
 # altcha-rs
 
-[![ci](https://img.shields.io/github/actions/workflow/status/sagikazarmark/altcha-rs/ci.yaml?style=flat-square&label=ci)](https://github.com/sagikazarmark/altcha-rs/actions/workflows/ci.yaml)
-[![openssf scorecard](https://api.securityscorecards.dev/projects/github.com/sagikazarmark/altcha-rs/badge?style=flat-square)](https://securityscorecards.dev/viewer/?uri=github.com/sagikazarmark/altcha-rs)
+[![CI](https://img.shields.io/github/actions/workflow/status/sagikazarmark/altcha-rs/ci.yaml?style=flat-square&label=CI)](https://github.com/sagikazarmark/altcha-rs/actions/workflows/ci.yaml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/sagikazarmark/altcha-rs/badge?style=flat-square)](https://securityscorecards.dev/viewer/?uri=github.com/sagikazarmark/altcha-rs)
+[![crates.io](https://img.shields.io/crates/v/altcha-server?style=flat-square)](https://crates.io/crates/altcha-server)
+[![docs.rs](https://img.shields.io/docsrs/altcha-server?style=flat-square)](https://docs.rs/altcha-server)
+[![Rust version](https://img.shields.io/crates/msrv/altcha-server?style=flat-square)](https://crates.io/crates/altcha-server)
 
-**[ALTCHA](https://altcha.org) v2 proof-of-work for Rust web apps: a server that redeems each solution once, and a Dioxus client that solves in Web Workers**
+**Protect Rust web forms with [ALTCHA](https://altcha.org) v2 proof-of-work.**
+
+Your server issues a signed challenge. The browser solves it while the visitor fills
+in the form, and the server accepts the result only once. Use both crates together
+or pair either one with an existing ALTCHA v2 integration.
+
+[Live demo](https://altcha-rs-demo.mark-sagikazar.workers.dev/) · [Examples](demo/README.md) · [Server API](https://docs.rs/altcha-server) · [Dioxus API](https://docs.rs/dioxus-altcha)
 
 ## Features
 
-- **Compatible with the official widget:** challenges come from the official [`altcha`](https://crates.io/crates/altcha) crate, and the form value is the one the widget posts, so either side works with any ALTCHA v2 counterpart.
-- **Each solution once:** the server records every redeemed challenge's signed nonce in a replay store you provide, until the challenge expires.
-- **Off the main thread:** the browser solves on WebCrypto in Web Workers, falling back to the main thread when workers can't start.
-- **Runs on Cloudflare Workers:** on `wasm32-unknown-unknown`, `altcha-server` reads the clock from `Date.now()` and turns on `altcha`'s `js` feature, which does the same, so Workers servers work as is.
+- 🔒 **Replay protection** — Record each challenge's signed nonce in your store until it expires.
+- 🧩 **Widget compatibility** — Use the official [`altcha`](https://crates.io/crates/altcha) crate's challenges and the same form value as the official widget.
+- ⚙️ **Background solving** — Run WebCrypto in Web Workers, with a main-thread fallback when workers can't start.
+- 📝 **Dioxus forms** — Solve on page load or wait until the visitor submits the form.
+- ☁️ **Cloudflare Workers** — Issue and redeem challenges on a Worker or a native Rust server.
 
 ## Crates
 
-| Crate | What it does | |
-| --- | --- | --- |
-| [`altcha-server`](crates/altcha-server) | Issues signed challenges and redeems each solution once, over a `ReplayStore`; an optional axum challenge handler | [![crates.io](https://img.shields.io/crates/v/altcha-server?style=flat-square)](https://crates.io/crates/altcha-server) [![docs.rs](https://img.shields.io/docsrs/altcha-server?style=flat-square)](https://docs.rs/altcha-server) |
-| [`dioxus-altcha`](crates/dioxus-altcha) | Solves challenges in the browser, with a `use_altcha` hook and an `AltchaField` form field | [![crates.io](https://img.shields.io/crates/v/dioxus-altcha?style=flat-square)](https://crates.io/crates/dioxus-altcha) [![docs.rs](https://img.shields.io/docsrs/dioxus-altcha?style=flat-square)](https://docs.rs/dioxus-altcha) |
+| Crate | Description | Version | Documentation |
+|---|---|---|---|
+| [`altcha-server`](crates/altcha-server/) | Issue challenges and redeem solutions against a `ReplayStore` | [![crates.io](https://img.shields.io/crates/v/altcha-server?style=flat-square)](https://crates.io/crates/altcha-server) | [![docs.rs](https://img.shields.io/docsrs/altcha-server?style=flat-square)](https://docs.rs/altcha-server) |
+| [`dioxus-altcha`](crates/dioxus-altcha/) | Add `use_altcha` and `AltchaField` to a Dioxus form | [![crates.io](https://img.shields.io/crates/v/dioxus-altcha?style=flat-square)](https://crates.io/crates/dioxus-altcha) | [![docs.rs](https://img.shields.io/docsrs/dioxus-altcha?style=flat-square)](https://docs.rs/dioxus-altcha) |
 
 ## Quick start
 
-On the server, issue challenges and redeem the posted solutions (`cargo add altcha-server`):
+This example uses an `axum` 0.8 server and a Dioxus 0.7 web app on the same origin.
+Serve the page over HTTPS or localhost so the browser can use WebCrypto.
 
-```rust,ignore
-use altcha_server::{MemoryStore, Verifier};
+### Server
 
-let verifier = Verifier::new(key, 5_000)?; // PBKDF2 iterations per attempt
-let store = MemoryStore::default();        // or a database table, as a `ReplayStore`
+In the server package, add the challenge handler and form dependencies:
 
-// GET /api/altcha (or route `altcha_server::axum::challenge` with the `axum` feature):
-let challenge = verifier.challenge()?;
-
-// The posted `altcha` field, after your cheaper checks:
-let payload = verifier.redeem(&store, &form.altcha).await?;
+```bash
+cargo add altcha-server --features axum
+cargo add axum serde --features serde/derive
 ```
 
-In the browser, solve and post the solution with the form (`cargo add dioxus-altcha`):
+Set `ALTCHA_KEY` to a long, random secret on the server. Merge `routes()?` into
+your app's router once at startup so requests share the same `MemoryStore`.
+For multiple processes, use a [shared replay store](#security-considerations).
 
-```rust,ignore
+```rust
+use altcha_server::{MemoryStore, Verifier, axum::challenge};
+use axum::{
+    Extension, Form, Router, extract::State, http::StatusCode,
+    routing::{get, post},
+};
+use std::sync::Arc;
+
+#[derive(serde::Deserialize)]
+struct JoinForm {
+    email: String,
+    altcha: String,
+}
+
+pub fn routes() -> Result<Router, Box<dyn std::error::Error>> {
+    let verifier = Verifier::new(std::env::var("ALTCHA_KEY")?, 5_000)?;
+    Ok(Router::new()
+        .route("/api/altcha", get(challenge))
+        .route("/join", post(join))
+        .layer(Extension(Arc::new(MemoryStore::default())))
+        .with_state(verifier))
+}
+
+async fn join(
+    State(verifier): State<Verifier>,
+    Extension(store): Extension<Arc<MemoryStore>>,
+    Form(form): Form<JoinForm>,
+) -> Result<&'static str, StatusCode> {
+    if form.email.trim().is_empty() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    verifier
+        .redeem(store.as_ref(), &form.altcha)
+        .await
+        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    Ok("Joined")
+}
+```
+
+### Browser
+
+In the Dioxus web package, add the client:
+
+```bash
+cargo add dioxus-altcha
+```
+
+Render `Join {}` on your page:
+
+```rust
 use dioxus::prelude::*;
 use dioxus_altcha::{AltchaField, fetch_challenge, use_altcha};
 
@@ -48,7 +106,7 @@ fn Join() -> Element {
 
     rsx! {
         form { method: "post", action: "/join",
-            input { name: "email" }
+            input { name: "email", r#type: "email", required: true }
             AltchaField { altcha }
             button { disabled: altcha.payload().is_none(), "Join" }
         }
@@ -56,45 +114,57 @@ fn Join() -> Element {
 }
 ```
 
-## Demo
+Open the page. **Join** becomes available when the browser solves the challenge.
+Enter an email address and submit the form. The hidden `altcha` field travels with
+the email, and the server returns `Joined`. Resubmitting the same payload returns
+`400 Bad Request`.
 
-The [demo](https://altcha-rs-demo.mark-sagikazar.workers.dev) runs on Cloudflare Workers.
-Its [Dioxus app](demo) shows both sides: the server issues and redeems challenges, and the pages show
-solving on load or on submit, the attacks the server refuses, a strict-CSP page and a benchmark.
+## Examples
 
-Run it from the repository root with [devenv](https://devenv.sh), which has `dx` at the demo's Dioxus version:
+Try the [interactive demo](https://altcha-rs-demo.mark-sagikazar.workers.dev/) or
+[run it locally](demo/README.md). Switch between solving on load and on submit,
+replay an accepted solution, or measure solve times on your device.
 
-```sh
-devenv up demo:serve             # defaults to http://127.0.0.1:8080
-devenv shell -- just demo serve  # or run dx directly
-```
+## Documentation
 
-See the [demo's README](demo/README.md) for its pages, local setup and Cloudflare deployments.
+- [Issue challenges without `axum` and handle refusals](crates/altcha-server/README.md)
+- [Configure the Dioxus hook and worker script](crates/dioxus-altcha/README.md)
+- [Implement a replay store with SQLite on Cloudflare Workers](demo/worker/src/lib.rs)
 
-## Development
+## Feature flags
 
-Run `devenv shell` for the toolchain, including `dx` and `wasm-bindgen-test-runner` at the locked versions.
-CI uses the same [just](https://just.systems) recipes:
+### `altcha-server`
 
-```sh
-just                                           # list workspace recipes
-just demo                                      # list demo recipes
-just ci                                        # all CI jobs except browser and MSRV
-just check                                     # feature combinations on native and wasm
-just test                                      # all features enabled; the drift test needs Node 18+
-just audit                                     # check both Cargo.lock files for vulnerabilities
-CHROMEDRIVER=chromedriver just test-browser     # the solver in a browser (or GECKODRIVER, SAFARIDRIVER)
-devenv --profile msrv shell -- just msrv        # the minimum supported Rust version
-```
+| Feature | Default | Description |
+|---|:---:|---|
+| `axum` | | Serve fresh, uncached challenges with `altcha_server::axum::challenge` |
 
-## Releases
+### `dioxus-altcha`
 
-Run [Release](https://github.com/sagikazarmark/altcha-rs/actions/workflows/release.yaml) on `main`.
-Choose `patch`, `minor` or `major`, or select `version` and enter an exact version (including prereleases).
-The workflow checks both packages, commits the version and lockfiles, publishes to crates.io and creates a GitHub Release.
+| Feature | Default | Description |
+|---|:---:|---|
+| `embed-worker` | ✅ | Start workers from a `blob:` URL. Without it, serve `WORKER_JS` and set `SolveOptions::worker_url`. |
+| `native` | | Solve on threads outside the browser. Leave off for LiveView, where the task runs on the server. |
 
-Both `altcha-server` and `dioxus-altcha` need a crates.io trusted publisher for
-`sagikazarmark/altcha-rs`, workflow `release.yaml`, environment `crates`.
+## Platform support
+
+| Platform | Support | Notes |
+|---|---|---|
+| Native Rust server | Supported | Use `Verifier` directly or the optional `axum` handler. |
+| Cloudflare Workers | Supported | `altcha-server` uses JavaScript clocks and randomness on `wasm32-unknown-unknown`. |
+| Web (WASM) | Supported | WebCrypto requires HTTPS or localhost. See [worker policies](crates/dioxus-altcha/README.md#solving). |
+| Dioxus desktop and mobile | Unverified | The native solver is tested on the host. Enable `native` and supply your own challenge fetcher. |
+
+## Security considerations
+
+Apply rate limits and cheap input checks before calling `Verifier::redeem`.
+It checks the challenge signature, expiry and solution, then records
+the signed nonce. A successful check proves work, not identity or permission to act.
+
+Keep the signing key private. Share a `ReplayStore` across all servers that accept
+the same challenges. It must record each nonce atomically and retain it until expiry.
+`MemoryStore` loses its contents on restart. Call `Verifier::forget_expired`
+periodically to remove expired entries.
 
 ## License
 

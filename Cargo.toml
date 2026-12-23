@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["demo"]
 
 [workspace.package]
 version = "0.3.0"
@@ -12,9 +13,10 @@ repository = "https://github.com/sagikazarmark/altcha-rs"
 [workspace.dependencies]
 altcha = "1.1.0"
 base64 = "0.23.1"
+js-sys = "0.3.106"
 serde_json = "1.0.154"
 thiserror = "2.0.21"
-tokio = "1.53.2"
+tokio = { version = "1.53.2", features = ["macros", "rt"] }
 
 [workspace.lints.rust]
 missing_docs = "warn"
@@ -24,10 +26,13 @@ unsafe_code = "forbid"
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
 [workspace.metadata.release]
 sign-commit = true
-sign-tag = true
 shared-version = true
+consolidate-commits = true
 allow-branch = ["main"]
 pre-release-commit-message = "chore: release v{{version}}"
 tag-message = "Release {{version}}"

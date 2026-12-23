@@ -1,15 +1,20 @@
 [package]
 name = "demo-worker"
-version = "0.0.0"
-edition = "2024"
-rust-version = "1.92"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
 publish = false
+
+[dependencies]
+altcha-server = { workspace = true }
+
+getrandom = { workspace = true, features = ["wasm_js"] }
+serde = { version = "1", features = ["derive"] }
+worker = "0.9"
 
 [lib]
 crate-type = ["cdylib"]
 
-[dependencies]
-altcha-server = { path = "../../crates/altcha-server" }
-getrandom = { version = "0.4.3", features = ["wasm_js"] }
-serde = { version = "1", features = ["derive"] }
-worker = "0.9"
+[lints]
+workspace = true

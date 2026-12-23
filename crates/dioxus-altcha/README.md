@@ -2,16 +2,28 @@
 
 [![crates.io](https://img.shields.io/crates/v/dioxus-altcha?style=flat-square)](https://crates.io/crates/dioxus-altcha)
 [![docs.rs](https://img.shields.io/docsrs/dioxus-altcha?style=flat-square)](https://docs.rs/dioxus-altcha)
+[![Rust version](https://img.shields.io/crates/msrv/dioxus-altcha?style=flat-square)](https://crates.io/crates/dioxus-altcha)
 
-**[ALTCHA](https://altcha.org) v2 proof-of-work for [Dioxus](https://dioxuslabs.com): solved in Web Workers on WebCrypto, with a hook and a form field**
+**Solve [ALTCHA](https://altcha.org) v2 challenges in Web Workers and submit the result with a [Dioxus](https://dioxuslabs.com) form.**
 
-The browser solves the challenge in Web Workers, off the main thread, and a hook puts it in a form. The server
-issues and verifies with the official [`altcha`](https://crates.io/crates/altcha) crate (re-exported here). The form
-value is the one the official widget posts, so any ALTCHA v2 server accepts it.
+Part of [altcha-rs](https://github.com/sagikazarmark/altcha-rs). The `use_altcha`
+hook fetches and solves a challenge. `AltchaField` posts the same hidden field
+as the official widget.
 
-## Quick Start
+## Quick start
 
-```rust,ignore
+Start with a Dioxus 0.7 web app served over HTTPS or localhost for WebCrypto.
+Your server must return a fresh signed challenge as JSON from `GET /api/altcha`
+and verify the `altcha` field at `POST /join`. See the
+[server setup](https://github.com/sagikazarmark/altcha-rs#server) for `axum`.
+
+```bash
+cargo add dioxus-altcha
+```
+
+Add this component to your page and render `Join {}`:
+
+```rust
 use dioxus::prelude::*;
 use dioxus_altcha::{AltchaField, fetch_challenge, use_altcha};
 
@@ -21,7 +33,7 @@ fn Join() -> Element {
 
     rsx! {
         form { method: "post", action: "/join",
-            input { name: "email" }
+            input { name: "email", r#type: "email", required: true }
             AltchaField { altcha }
             button { disabled: altcha.payload().is_none(), "Join" }
         }
@@ -29,67 +41,67 @@ fn Join() -> Element {
 }
 ```
 
-On the server, [`altcha-server`](https://crates.io/crates/altcha-server) issues signed challenges and redeems each solution once, over
-a replay store you provide (a database table; `MemoryStore` for one process):
+When the page opens, the hook starts solving. **Join** becomes available once
+the hidden `altcha` input contains the solution. Enter an email address and
+submit to send both fields to `/join`.
 
-```rust,ignore
-let verifier = altcha_server::Verifier::new(key, 5_000)?; // PBKDF2 iterations per attempt
-// GET /api/altcha (or `altcha_server::axum::challenge`, with the `axum` feature):
-let challenge = verifier.challenge()?;
-// ... and for the posted `altcha` field, after your cheaper checks:
-let payload = verifier.redeem(&store, &form.altcha).await?;
-```
+## Examples
 
-Or by hand with `altcha`: `create_challenge`, then `decode_payload` and `verify_solution`, then record
-`payload.challenge.parameters.nonce` until it expires, and refuse it if it's already there.
+Try [solving on submit](https://altcha-rs-demo.mark-sagikazar.workers.dev/) or
+[loading the worker from your own server](https://altcha-rs-demo.mark-sagikazar.workers.dev/strict).
+See the [demo source and local setup](https://github.com/sagikazarmark/altcha-rs/tree/main/demo).
 
-## Feature Flags
+## Feature flags
 
-- `embed-worker` (default): embed the solver and start the workers from a `blob:` URL. Without it, serve `WORKER_JS`
-  yourself and set `SolveOptions::worker_url`; the solver isn't in your wasm then.
-- `native`: solve natively on threads, for Dioxus desktop and mobile. Off by default, so a liveview server never does
-  the work.
+| Feature | Default | Description |
+|---|:---:|---|
+| `embed-worker` | ✅ | Embed the solver in WASM and start workers from a `blob:` URL. Without it, serve `WORKER_JS` and set `SolveOptions::worker_url`. |
+| `native` | | Solve on threads outside the browser for desktop and mobile. Leave off for LiveView, where the hook runs on the server. |
+
+## Platform support
+
+`fetch_challenge` uses the browser's Fetch API. On native targets, supply your
+own fetcher, such as a server function. Without `native`, `solve` returns
+`SolveError::UnsupportedTarget` outside the browser.
+
+## Compatibility
+
+The solver supports PBKDF2 with SHA-256, SHA-384 or SHA-512, and the same hashes
+with iteration. Iterated SHA is slow above `cost` 1. `SCRYPT` and `ARGON2ID`
+are unsupported. `RawChallenge` preserves the original JSON, including fields
+the client doesn't recognize, so the signature survives a round trip.
 
 ## Solving
 
-- **Algorithms:** `PBKDF2/SHA-256|384|512`, and iterated `SHA-*`, which is slow above `cost` 1. Not `SCRYPT` or `ARGON2ID`.
-- **Workers:** up to 4. Chromium runs every worker's PBKDF2 on one thread, so on Android more workers don't help;
-  Safari and Firefox scale.
-- **No workers?** If none can start (a CSP, an odd webview), it solves on the main thread, yielding to the page. It
-  loads the solver there as a `<script>` from the workers' URL: under a CSP that also restricts scripts, that needs
-  `worker_url` (same-origin), since a `blob:` script is blocked too.
-- **Secure context:** WebCrypto needs HTTPS or localhost.
-- **CSP:** the workers start from a `blob:` URL (`worker-src blob:`). Otherwise serve `WORKER_JS` as a file and set
-  `SolveOptions::worker_url`.
-- **The challenge passes through untouched** (`RawChallenge`), so a server on another version still verifies it.
+The default worker count follows the device's reported hardware concurrency,
+up to four workers. Chromium runs PBKDF2 on one thread across workers, so
+extra workers may not help. [Benchmark your device](https://altcha-rs-demo.mark-sagikazar.workers.dev/bench)
+before changing `SolveOptions::workers`.
+
+The embedded worker needs a Content Security Policy (CSP) that allows
+`worker-src blob:`. If no worker can start, the solver loads a `<script>` from
+the same URL and yields to the page while solving. If your policy also
+blocks `blob:` scripts, serve `WORKER_JS` at a same-origin URL allowed by
+both `worker-src` and `script-src`, and set `SolveOptions::worker_url` to it.
 
 ## The hook
 
-`use_altcha_with_options`:
+`use_altcha_with_options` renders `Idle` first so server rendering and browser
+hydration match. Choose when to solve with `AltchaOptions::auto`:
 
-- solves on mount (`Auto::OnMount`) or on demand (`Auto::Off`, with `start()` or `solved().await` on submit);
-- solves again when the challenge expires, after `refresh()`, and when the page comes back from the back/forward
-  cache;
-- renders `Idle` first everywhere, so SSR and hydration match.
+- `Auto::OnMount` starts immediately and replaces an expiring solution.
+- `Auto::Off` waits for `start()` or `solved().await` in your submit handler.
 
-## Demo
+If the form stays mounted after submission, call `refresh()` to discard the
+spent challenge. Restoring a page from the back/forward cache also refreshes it.
+Refresh starts a new solve in `OnMount` mode and returns to `Idle` in `Off` mode.
 
-[`demo`](https://github.com/sagikazarmark/altcha-rs/tree/main/demo) is the whole thing as a Dioxus fullstack app. Server functions issue and verify, and the page
-has a difficulty slider, solve-on-load or solve-on-submit, attacks the server refuses, a strict-CSP page and a bench.
+## Security considerations
 
-## Tests
-
-- `cargo test`: the payload, the hook in a VirtualDom (solving with `native`), and the drift test, which needs node
-  18+. The drift test solves challenges from `altcha` with `worker.js` under node and checks them with
-  `verify_solution`.
-- In browsers:
-
-  ```sh
-  CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER=wasm-bindgen-test-runner GECKODRIVER=geckodriver \
-    cargo test -p dioxus-altcha --target wasm32-unknown-unknown --test wasm_solve
-  ```
-
-  (or `CHROMEDRIVER`, `SAFARIDRIVER`; `just test-browser` sets the runner).
+Treat the posted field as untrusted. `decode_payload` only decodes it.
+Use [`altcha-server`](https://crates.io/crates/altcha-server) to verify and redeem
+it once, or verify the signature, expiry and solution with the re-exported
+`altcha` crate and atomically record the signed nonce until expiry.
 
 ## License
 
