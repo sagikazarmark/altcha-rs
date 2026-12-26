@@ -6,14 +6,17 @@ set ignore-comments
 mod demo
 
 # Run the CI jobs that don't need another toolchain or a browser.
-ci: fmt check clippy test doc build audit deny demo::clippy demo::build-fullstack demo::build
+ci: ci-lib demo::ci
+
+# Check the library workspace.
+ci-lib: fmt check clippy test doc build audit deny
 
 # Build the workspace.
 build:
     cargo build --workspace --all-features --locked
 
 # Check formatting.
-fmt: demo::fmt
+fmt:
     cargo fmt --all --check
 
 # Check every library feature combination on native and wasm.
@@ -47,10 +50,9 @@ doc:
     cargo hack doc --workspace --each-feature --no-deps --locked
     cargo doc --package dioxus-altcha --all-features --target wasm32-unknown-unknown --no-deps --locked
 
-# Audit both lockfiles for vulnerable crates.
+# Audit Cargo.lock for vulnerable crates.
 audit:
     cargo audit
-    cargo audit --file demo/Cargo.lock --no-fetch
 
 # Check dependency advisories, bans, licenses and sources.
 deny:
