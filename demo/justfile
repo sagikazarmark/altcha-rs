@@ -6,15 +6,19 @@ client := "@client --platform web --no-default-features --features fullstack-web
 server := "@server --platform server --no-default-features --features server"
 
 # Run the demo checks.
-ci: fmt audit clippy build-fullstack build
+ci: fmt audit deny clippy build-fullstack build
+
+# Check formatting.
+fmt:
+    cargo fmt --all --check
 
 # Audit the demo lockfile.
 audit:
     cargo audit
 
-# Check formatting.
-fmt:
-    cargo fmt --all --check
+# Check the demo dependency policy.
+deny:
+    cargo deny --workspace --all-features --locked check
 
 # Lint both clients and backends.
 clippy:
