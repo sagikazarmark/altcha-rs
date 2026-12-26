@@ -52,7 +52,7 @@ jobs:
 
       - &setup-devenv
         name: Set up devenv
-        uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
+        uses: sagikazarmark/setup-devenv@e37feb35a23781b60257c52d6ecdffb1dfbd3247 # v0.5.0
 
       - name: Bump the version
         run: cargo release version --execute --no-confirm "${{ steps.version.outputs.version }}"
@@ -94,8 +94,7 @@ jobs:
           cargo update --workspace --manifest-path demo/Cargo.toml
 
           if ! git diff --quiet; then
-            # Only the Actions bot lacks a local signing key.
-            cargo release commit --no-sign-commit --execute --no-confirm
+            cargo release commit --execute --no-confirm
           fi
 
           # A retry after a successful bump has nothing new to push.
