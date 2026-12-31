@@ -14,6 +14,12 @@ updates:
     directory: /demo
     schedule:
       interval: daily
+    # Upgrade worker and the Wasm bindings together when devenv has the matching CLI.
+    ignore:
+      - dependency-name: worker
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: wasm-bindgen-futures
+        update-types: ["version-update:semver-patch", "version-update:semver-minor", "version-update:semver-major"]
     groups:
       cargo:
         patterns:
