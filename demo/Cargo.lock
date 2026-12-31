@@ -38,6 +38,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "altcha-fullstack"
+version = "0.0.0"
+dependencies = [
+ "altcha-server",
+ "dioxus",
+ "dioxus-altcha",
+ "serde",
+]
+
+[[package]]
 name = "altcha-server"
 version = "0.3.0"
 dependencies = [

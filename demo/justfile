@@ -25,6 +25,8 @@ clippy:
     cargo clippy --no-default-features --features web --target wasm32-unknown-unknown --locked -- --deny warnings
     cargo clippy --no-default-features --features fullstack-web --target wasm32-unknown-unknown --locked -- --deny warnings
     cargo clippy --no-default-features --features server --locked -- --deny warnings
+    cargo clippy -p altcha-fullstack --features web --target wasm32-unknown-unknown --locked -- --deny warnings
+    cargo clippy -p altcha-fullstack --features server --locked -- --deny warnings
     cargo clippy -p demo-worker --target wasm32-unknown-unknown --locked -- --deny warnings
 
 # Build the fullstack demo.

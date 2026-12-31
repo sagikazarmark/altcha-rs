@@ -12,7 +12,7 @@ Your server issues a signed challenge. The browser solves it while the visitor f
 in the form, and the server accepts the result only once. Use both crates together
 or pair either one with an existing ALTCHA v2 integration.
 
-[Live demo](https://altcha-rs-demo.mark-sagikazar.workers.dev/) · [Examples](demo/README.md) · [Server API](https://docs.rs/altcha-server) · [Dioxus API](https://docs.rs/dioxus-altcha)
+[Live demo](https://altcha-rs-demo.mark-sagikazar.workers.dev/) · [Examples](#examples) · [Server API](https://docs.rs/altcha-server) · [Dioxus API](https://docs.rs/dioxus-altcha)
 
 ## Features
 
@@ -31,10 +31,42 @@ or pair either one with an existing ALTCHA v2 integration.
 
 ## Quick start
 
-This example uses an `axum` 0.8 server and a Dioxus 0.7 web app on the same origin.
+Choose [Dioxus Fullstack](#dioxus-fullstack) for server functions or
+[Axum](#axum) for a separate HTTP API and a standard form post.
 Serve the page over HTTPS or localhost so the browser can use WebCrypto.
 
-### Server
+### Dioxus Fullstack
+
+Run the [minimal example](demo/examples/fullstack/src/main.rs) with the
+[Dioxus 0.7 toolchain](demo/README.md#without-devenv). From the repository root,
+start the app with a temporary signing key:
+
+```bash
+cd demo/examples/fullstack
+ALTCHA_KEY="$(head -c 32 /dev/urandom | base64)" dx serve --fullstack
+```
+
+Open the local URL printed by `dx`, enter `Ada`, and select **Join**. You should
+see **Welcome, Ada!** Submit again to try a fresh challenge.
+
+The [manifest](demo/examples/fullstack/Cargo.toml) enables `dioxus-altcha` on
+both targets and `altcha-server` only on the server. Dioxus generates the client
+for each `#[post]` function:
+
+1. `use_altcha(get_challenge)` calls the server function after hydration and
+   solves the returned `RawChallenge` in the browser.
+2. The submit handler awaits `altcha.solved()` and passes the payload directly
+   to `join(name, payload)`. No hidden field is needed.
+3. `join` validates the name and calls `Verifier::redeem` with a shared
+   `MemoryStore` before returning the greeting. The form calls `altcha.refresh()`
+   after every submission because the server may have spent the challenge even
+   if the response was lost.
+
+### Axum
+
+This example uses an `axum` 0.8 server and a Dioxus 0.7 web app on the same origin.
+
+#### Server
 
 In the server package, add the challenge handler and form dependencies:
 
@@ -86,7 +118,7 @@ async fn join(
 }
 ```
 
-### Browser
+#### Browser
 
 In the Dioxus web package, add the client:
 
@@ -120,6 +152,9 @@ the email, and the server returns `Joined`. Resubmitting the same payload return
 `400 Bad Request`.
 
 ## Examples
+
+Start with the [Dioxus Fullstack form](#dioxus-fullstack) for a single-file
+example of issuing and redeeming challenges with server functions.
 
 Try the [interactive demo](https://altcha-rs-demo.mark-sagikazar.workers.dev/) or
 [run it locally](demo/README.md). Switch between solving on load and on submit,

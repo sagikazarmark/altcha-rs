@@ -1,7 +1,7 @@
 # The demo and its Worker share a deployment profile and a separate lockfile.
 [workspace]
 resolver = "3"
-members = ["worker"]
+members = ["examples/fullstack", "worker"]
 
 [workspace.package]
 version = "0.0.0"
