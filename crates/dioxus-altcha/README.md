@@ -13,7 +13,11 @@ as the official widget.
 ## Quick start
 
 Start with a Dioxus 0.7 web app served over HTTPS or localhost for WebCrypto.
-Your server must return a fresh signed challenge as JSON from `GET /api/altcha`
+For [Dioxus Fullstack](https://github.com/sagikazarmark/altcha-rs#dioxus-fullstack),
+pass a server function directly to `use_altcha`. On submit, pass the payload
+returned by `altcha.solved().await` to a second server function.
+
+For a standard form post, return a fresh signed challenge as JSON from `GET /api/altcha`
 and verify the `altcha` field at `POST /join`. See the
 [server setup](https://github.com/sagikazarmark/altcha-rs#server) for `axum`.
 

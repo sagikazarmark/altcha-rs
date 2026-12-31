@@ -16,6 +16,9 @@ on page load with solving on submit. You don't need an account or API key.
 
 ## Examples
 
+For a smaller starting point, [run the Dioxus Fullstack example](../README.md#dioxus-fullstack).
+Its [single source file](examples/fullstack/src/main.rs) contains the form and both server functions.
+
 | Example | What to try | Source |
 |---|---|---|
 | [Demo](https://altcha-rs-demo.mark-sagikazar.workers.dev/) | Increase **Difficulty** and compare solve times across several challenges. | [Form and settings](src/demo.rs) |

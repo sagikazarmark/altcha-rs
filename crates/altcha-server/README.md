@@ -59,7 +59,8 @@ periodically to reclaim space.
 
 ## Examples
 
-- [Mount a challenge endpoint and handle form submissions with `axum`](https://github.com/sagikazarmark/altcha-rs#quick-start)
+- [Issue and redeem challenges with Dioxus Fullstack server functions](https://github.com/sagikazarmark/altcha-rs#dioxus-fullstack)
+- [Mount a challenge endpoint and handle form submissions with `axum`](https://github.com/sagikazarmark/altcha-rs#axum)
 - [Store nonces in SQLite on Cloudflare Workers](https://github.com/sagikazarmark/altcha-rs/blob/main/demo/worker/src/lib.rs)
 
 ## Feature flags
