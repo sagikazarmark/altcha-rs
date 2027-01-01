@@ -59,7 +59,8 @@ root, then start the Worker and static web app:
 
 ```bash
 cd demo
-just prepare-cloudflare
+npm ci --ignore-scripts
+just build
 npm exec -- cf dev
 ```
 

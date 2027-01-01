@@ -1,12 +1,17 @@
-{ pkgs, lib, ... }:
+{ config, pkgs, lib, ... }:
 
 {
-  imports = [ ./demo/_devenv.nix ];
-
+  cachix.pull = [ "sagikazarmark-ci" ];
   dotenv.enable = true;
+
+  env = {
+    CF_SEND_TELEMETRY = "false";
+    WRANGLER_SEND_METRICS = "false";
+  };
 
   packages = with pkgs; [
     just
+    actionlint
     jq
 
     cargo-audit
@@ -24,7 +29,27 @@
   };
 
   # Node runs the worker drift test.
-  languages.javascript.enable = true;
+  languages.javascript = {
+    enable = true;
+    npm.enable = true;
+  };
+
+  # Also supplies wasm-bindgen-test-runner for the workspace's browser tests.
+  dioxus = {
+    enable = true;
+    cargoLock = ./demo/Cargo.lock;
+  };
+
+  worker-build = {
+    enable = true;
+    cargoLock = ./demo/Cargo.lock;
+  };
+
+  processes."demo:serve" = {
+    cwd = "${config.git.root}/demo";
+    ports.http.allocate = 8080;
+    exec = "just serve --port ${toString config.processes."demo:serve".ports.http.value}";
+  };
 
   profiles = {
     # The minimum supported Rust version, in place of the latest stable.
@@ -34,4 +59,6 @@
       );
     };
   };
+
+  outputs.demo = import ./demo/default.nix { inherit config pkgs; };
 }
