@@ -13,6 +13,7 @@ server = ["dioxus/server", "dep:altcha-server"]
 [dependencies]
 altcha-server = { workspace = true, optional = true }
 dioxus-altcha = { path = "../../../crates/dioxus-altcha" }
+
 dioxus = { version = "0.7.10", default-features = false, features = ["minimal", "fullstack"] }
 serde = { version = "1", features = ["derive"] }
 

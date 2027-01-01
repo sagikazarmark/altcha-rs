@@ -39,20 +39,12 @@ build-fullstack *args:
 serve *args:
     dx serve --fullstack --interactive false --open false "$@" {{ client }} {{ server }}
 
-# Install the Cloudflare CLI and prepare for its custom build.
-prepare-cloudflare:
-    npm ci --ignore-scripts
-    # Wrangler checks the assets directory before invoking its custom build.
-    mkdir -p dist/public
-
-# Package the Worker and SPA in .cloudflare/output/v1.
-build: prepare-cloudflare
-    npm exec -- cf build
-
-# Called by cf build, cf deploy and cf previews deploy.
-bundle:
-    rm -rf dist
-    dx bundle --release --locked --platform web --fullstack false --debug-symbols false --out-dir dist
-    cp ../crates/dioxus-altcha/src/worker.js dist/public/altcha-worker.js
-    cp _headers dist/public/
-    worker-build --release --out-dir ../dist/worker worker
+# Stage the Nix-built site and any Worker modules for tests and deployment.
+[working-directory("..")]
+build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(devenv build --no-tui outputs.demo | jq -er '."outputs.demo"')
+    rm -rf demo/dist
+    cp -R "$out" demo/dist
+    chmod -R u+w demo/dist
