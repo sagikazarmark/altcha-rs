@@ -19,6 +19,7 @@ let
         ./examples/fullstack/src
         ./package-lock.json
         ./package.json
+        ./index.html
         ./src
         ./worker/Cargo.toml
         ./worker/src
