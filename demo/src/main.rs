@@ -40,7 +40,6 @@ fn main() {
 fn App() -> Element {
     rsx! {
         document::Stylesheet { href: CSS }
-        document::Title { "dioxus-altcha" }
         Router::<Route> {}
     }
 }

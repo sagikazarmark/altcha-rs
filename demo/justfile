@@ -48,3 +48,4 @@ build:
     rm -rf demo/dist
     cp -R "$out" demo/dist
     chmod -R u+w demo/dist
+    grep -Fq '<title>dioxus-altcha</title>' demo/dist/public/index.html
