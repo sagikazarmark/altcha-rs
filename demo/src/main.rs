@@ -15,7 +15,11 @@ mod server;
 
 use dioxus::prelude::*;
 
-const CSS: Asset = asset!("/assets/main.css");
+#[used]
+static STYLE: Asset = asset!(
+    "/assets/style.css",
+    AssetOptions::css().with_static_head(true)
+);
 
 #[derive(Clone, Debug, PartialEq, Routable)]
 enum Route {
@@ -39,7 +43,6 @@ fn main() {
 #[component]
 fn App() -> Element {
     rsx! {
-        document::Stylesheet { href: CSS }
         Router::<Route> {}
     }
 }
