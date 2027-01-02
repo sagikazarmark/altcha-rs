@@ -77,7 +77,7 @@ jobs:
       - *setup-devenv
       - *rust-cache
 
-      - name: Check
+      - name: Check feature combinations
         run: just check
 
   msrv:
@@ -99,7 +99,7 @@ jobs:
         run: just msrv
 
   test:
-    name: Test
+    name: Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -107,11 +107,11 @@ jobs:
       - *setup-devenv
       - *rust-cache
 
-      - name: Test
+      - name: Run tests
         run: just test
 
   test-browser:
-    name: Test (${{ matrix.browser }})
+    name: Tests (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -132,7 +132,7 @@ jobs:
       - *setup-devenv
       - *rust-cache
 
-      - name: Test
+      - name: Run tests
         run: ${{ matrix.driver }}="${{ matrix.path }}" just test-browser
 
   clippy:
@@ -144,11 +144,11 @@ jobs:
       - *setup-devenv
       - *rust-cache
 
-      - name: Clippy
+      - name: Run Clippy
         run: just clippy
 
   doc:
-    name: Doc
+    name: Docs
     runs-on: ubuntu-latest
 
     steps:
@@ -156,7 +156,7 @@ jobs:
       - *setup-devenv
       - *rust-cache
 
-      - name: Doc
+      - name: Build documentation
         run: just doc
 
   audit:
